@@ -11,6 +11,7 @@ from .bot import StreamBot
 from .vars import Var
 from .utils.logging_config import setup_logging
 from .utils.fatal_startup import start_or_die
+from .utils.loop_guard import install as install_loop_guard
 import uvicorn
 from .server import app  # Import FastAPI app instance
 from .utils.keepalive import ping_server
@@ -27,6 +28,7 @@ logger.debug("Found %d plugin file(s) under %s", len(files), ppath)
 start_or_die(StreamBot, logger)
 logger.info("StreamBot logged in to Telegram")
 loop = asyncio.get_event_loop()
+install_loop_guard(loop)
 
 async def start_services():
     print('\n')
