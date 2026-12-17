@@ -227,7 +227,12 @@ class ByteStreamer:
                 submit(part_number)
 
             for current_part in range(1, part_count + 1):
-                r = await pending.pop(current_part)
+                try:
+                    r = await pending.pop(current_part)
+                except TimeoutError:
+                    logger.debug(f"Part {current_part}/{part_count} timed out, retrying once")
+                    submit(current_part)
+                    r = await pending.pop(current_part)
 
                 next_part = current_part + PREFETCH_WINDOW
                 if next_part <= part_count:
