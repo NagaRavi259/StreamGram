@@ -169,9 +169,8 @@ Set `MULTI_TOKEN_1..n` env vars with extra bot tokens. `initialize_clients()` st
 2. `OWNER_ID` / `TRUSTED_USERS` → allowed (also exempt from usage limits).
 3. Explicitly **banned** in `access_users` → denied (beats everything).
 4. Explicitly **approved** (via request button, invite or admin) → allowed.
-5. Current member (owner/admin/member) of any **access group** → allowed. Access groups = `USER_GROUP_ID` (if it is a negative chat id) + groups enabled in the admin menu. Left/banned members do not count; membership results are cached 60 s.
-6. Has **asked to join** an access group (recorded by `on_chat_join_request`, plus a startup backfill) → allowed before approval. Needs the bot to be an admin of the group with the "Invite users" right.
-7. Otherwise: "Access Denied" with a **🔑 Request Access** button (or "pending" / "banned" notices) and `StopPropagation`.
+5. Current member (owner/admin/member) of any **access group** → allowed. Access groups = `USER_GROUP_ID` (if it is a negative chat id) + groups enabled in the admin menu. Left/banned members do not count; membership results are cached 60 s. (Earlier this also counted anyone who had merely *requested* to join, before being approved — removed: a request that's never approved is never a member, so it no longer grants access on its own.)
+6. Otherwise: "Access Denied" with a **🔑 Request Access** button (or "pending" / "banned" notices) and `StopPropagation`.
 
 Deep link `/start inv_<token>` is handled inside the middleware so invitees without access can redeem it.
 
@@ -184,7 +183,7 @@ Deep link `/start inv_<token>` is handled inside the middleware so invitees with
   - *Pending* — outstanding requests.
   - *Groups* — pick a chat the bot is already in (learned from membership updates and seen messages) or add by ID; remove to stop granting access.
   - *Default limit* and per-user limits; *History* of every decision.
-- **Nothing is ever posted to an access group/channel:** they are only queried with `get_chat_member` / `get_chat_join_requests`. The existing channel auto-button handler (`channel_receive_handler`) now skips access chats.
+- **Nothing is ever posted to an access group/channel:** they are only queried with `get_chat_member`. The existing channel auto-button handler (`channel_receive_handler`) now skips access chats.
 - **Revoking a file:** `/revoke <message id>` (owners) stops serving that file everywhere; `/unrevoke <message id>` restores it. New links carry a 12-character hash; older 6-character links still work.
 - **Limits:** N links per hour / day / week / month (rolling windows), lifetime total, or unlimited. A personal limit overrides the default. Enforced in `stream.py` before a file is forwarded; usage is recorded only after links are sent. Owners and trusted users are exempt.
 
@@ -196,7 +195,7 @@ Deep link `/start inv_<token>` is handled inside the middleware so invitees with
 { "id": 123456789, "join_date": "2026-10-03", "ag_p": "<MY_PASS, only if logged in>" }
 ```
 
-Access collections (same database): `access_users` (status: pending/approved/rejected/revoked/banned, profile, granted_at/by/source, optional `quota`), `access_history`, `access_usage`, `access_chats`, `access_invites`, `access_settings`, `join_requests` (`{id, requested_on}`), `access_links` (expiry), `access_link_tokens` (`{msg_id, token, created_at}` — the random per-link secret, see §14b).
+Access collections (same database): `access_users` (status: pending/approved/rejected/revoked/banned, profile, granted_at/by/source, optional `quota`), `access_history`, `access_usage`, `access_chats`, `access_invites`, `access_settings`, `access_links` (expiry), `access_link_tokens` (`{msg_id, token, created_at}` — the random per-link secret, see §14b).
 
 **On disk:** `logs/log_<timestamp>.log` (one per run), `logs/request_logs.csv` (timestamp, IP, full URL of every web request), Pyrogram `*.session` files (git-ignored), `broadcast.txt` (temporary).
 

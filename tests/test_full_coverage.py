@@ -428,7 +428,7 @@ async def main():
     assert (await db.get_user(95))["status"] == "approved"
     print("invites ok: accept callback approves; a ban blocks redemption")
 
-    # ---- chat tracking: added/removed as admin, fallback group-sighting, join requests
+    # ---- chat tracking: added/removed as admin, fallback group-sighting
     install_fakes(db)
     me_admin = types.SimpleNamespace(user=types.SimpleNamespace(is_self=True), status=enums.ChatMemberStatus.ADMINISTRATOR)
     me_left = types.SimpleNamespace(user=types.SimpleNamespace(is_self=True), status=enums.ChatMemberStatus.LEFT)
@@ -442,10 +442,7 @@ async def main():
     seen_chat = types.SimpleNamespace(id=-5005, title="SeenGrp", type=enums.ChatType.GROUP)
     await aa.see_group(Recorder(), Recorder(chat=seen_chat))
     assert any(c["chat_id"] == -5005 for c in await db.chats.find({}).to_list(10))
-
-    await aa.on_join_request(Recorder(), types.SimpleNamespace(from_user=user(96), chat=types.SimpleNamespace(id=-5005)))
-    assert await db.has_join_request(96)
-    print("chat tracking ok: note/forget on membership change, fallback sighting, join requests recorded")
+    print("chat tracking ok: note/forget on membership change, fallback sighting")
 
     print("ALL FULL-COVERAGE CHECKS PASS")
 

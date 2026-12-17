@@ -81,57 +81,7 @@ HOME_BTN = [B("🏠 Menu", callback_data="adm:home")]
 asyncio.get_event_loop().create_task(access_db.init())
 
 
-_backfill_running = False
-
-
-async def backfill_join_requests():
-    """Record join requests that were already pending. Retries with back-off until every access
-    chat succeeded: the first attempt fails while the bot cannot yet see the chat."""
-    global _backfill_running
-    if _backfill_running:
-        return
-    _backfill_running = True
-    try:
-        done, delay = set(), 30
-        while True:
-            todo = [c for c in await access_db.group_ids() if c not in done]
-            if not todo:
-                return
-            for chat_id in todo:
-                try:
-                    n = 0
-                    async for r in StreamBot.get_chat_join_requests(chat_id):
-                        await access_db.add_join_request(r.user.id)
-                        n += 1
-                    done.add(chat_id)
-                    logger.info(f"Backfilled {n} pending join requests from {chat_id}")
-                except Exception as e:
-                    logger.warning(f"Could not backfill join requests for {chat_id} (retrying in {delay}s): {e}")
-            if all(c in done for c in todo):
-                continue
-            await asyncio.sleep(delay)
-            delay = min(delay * 2, 900)
-    finally:
-        _backfill_running = False
-
-
-asyncio.get_event_loop().create_task(backfill_join_requests())
-
-
-# ---------------------------------------------------------------- tracking: join requests & groups
-async def _is_access_group(_, __, update):
-    return update.chat.id in await access_db.group_ids()
-
-
-@StreamBot.on_chat_join_request(filters.create(_is_access_group))
-async def on_join_request(b: Client, r):
-    """Anyone asking to join an access group gets access by default.
-    The bot must be an admin of the group with the 'invite users' right to receive these."""
-    logger.info("on_join_request: %s asked to join access chat %s", r.from_user.id, r.chat.id)
-    await access_db.add_join_request(r.from_user.id)
-    await access_db.log(r.from_user.id, "join_request", 0, str(r.chat.id))
-
-
+# ---------------------------------------------------------------- tracking: groups
 @StreamBot.on_chat_member_updated(group=7)
 async def track_bot_chats(b: Client, u):
     """Remember groups/channels the bot is added to or removed from."""
@@ -250,8 +200,6 @@ async def apply_action(c: Client, owner_id, action, uid):
     source = "manual" if action == "apr" else None
     logger.info("apply_action: owner %s set %s -> %s", owner_id, uid, status)
     await access_db.set_status(uid, status, owner_id, source=source, note=f"by owner {owner_id}")
-    if action == "ban":
-        await access_db.remove_join_request(uid)
     if to_user:
         try:
             await c.send_message(uid, to_user, parse_mode=HTML)
@@ -393,14 +341,14 @@ async def show_user(c, cq, uid):
         f"ID: <code>{uid}</code>\n"
         f"Status: <b>{status}</b>\n"
         f"Last used the bot: <b>{ago(rec.get('last_used'))}</b> ({when(rec.get('last_used'))})\n"
-        f"Access: {'via group membership / join request' if status == 'group' else 'granted ' + when(rec.get('granted_at')) + (' via ' + rec['source'] if rec.get('source') else '')}\n"
+        f"Access: {'via group membership' if status == 'group' else 'granted ' + when(rec.get('granted_at')) + (' via ' + rec['source'] if rec.get('source') else '')}\n"
         f"Last update: {when(rec.get('updated_at'))}\n"
         f"Limit: <b>{describe_quota(period, limit)}</b> ({'personal' if own else 'default'})\n"
         f"Link expiry: <b>{format_ttl(ttl)}</b> ({ttl_source})\n"
         f"Links generated — " + " · ".join(usage)
     )
     if status not in ("group", "banned") and await group_access(c, uid):
-        text += "\n\n⚠️ Also has access through an access group / join request. Revoke does not remove that; use Ban to block."
+        text += "\n\n⚠️ Also has access through an access group. Revoke does not remove that; use Ban to block."
     if status == "group":
         first = [B("🚫 Ban", callback_data=f"adm:ban:{uid}")]  # access comes from the group; only a ban overrides it
     elif status == "approved":
@@ -608,7 +556,7 @@ async def cb_invite_user(c, cq):
 async def cb_groups(c, cq):
     logger.debug("cb_groups: %s", cq.from_user.id)
     inputs.pop(cq.from_user.id, None)
-    rows, lines = [], ["🏘 <b>Access groups</b>\nMembers of these chats (and people who asked to join) get access. "
+    rows, lines = [], ["🏘 <b>Access groups</b>\nMembers of these chats get access. "
                        "The bot only reads membership; it never posts there.\n"]
 
     async def health(chat_id):
@@ -646,7 +594,6 @@ async def cb_group_enable(c, cq):
     await access_db.set_chat_enabled(int(chat_id), True)
     await access_db.log(0, "group_added", cq.from_user.id, chat_id)
     await cq.answer("Group added ✅")
-    asyncio.get_event_loop().create_task(backfill_join_requests())
     await cb_groups(c, cq)
 
 
@@ -770,7 +717,6 @@ async def owner_input(c: Client, m: Message):
             logger.info("owner_input: %s added access chat %s (%s)", m.from_user.id, chat.id, chat.title)
             await access_db.note_chat(chat, enabled=True)
             await access_db.log(0, "group_added", m.from_user.id, str(chat.id))
-            asyncio.get_event_loop().create_task(backfill_join_requests())
             await m.reply_text(f"✅ Added <b>{html.escape(chat.title or str(chat.id))}</b> (<code>{chat.id}</code>).\n/admin", parse_mode=HTML)
     except Exception as e:
         logger.warning("owner_input: %s (kind=%s) failed: %s", m.from_user.id, kind, e, exc_info=True)

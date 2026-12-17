@@ -27,8 +27,8 @@ db = Database.shared(Var.name)
 @StreamBot.on_message(filters.private, group=-1)
 async def check_user(b: Client, m: Message):
     """
-    Middleware. Allowed: owners/trusted users, approved users, members of an access
-    group, and people who asked to join one (see streamgram/utils/access.py has_access).
+    Middleware. Allowed: owners/trusted users, approved users, and members of an access
+    group (see streamgram/utils/access.py has_access).
     Everyone else gets a 'Request Access' button; banned users are told they are banned.
     """
     if not Var.USER_GROUP_ID or m.from_user is None:

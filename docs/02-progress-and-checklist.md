@@ -30,7 +30,7 @@ Taken from `git log` and the code:
 - [x] "Code refactor" (`94a2e47`)
 - [x] Project documentation created (`docs/`)
 - [x] Access system: Request Access button + owner approve/reject/ban, `/admin` menu (invite by username/link, users newest-first, groups, history, ban/revoke), per-user/default link limits — **uncommitted; logic smoke-tested offline, not yet tried live on Telegram**
-- [x] Join-request access: users who requested to join `USER_GROUP_ID` get access by default (`join_requests` collection, handler + startup backfill); left/banned users no longer pass the membership check — **uncommitted, untested against live Telegram**
+- [x] Join-request access: users who requested to join `USER_GROUP_ID` got access by default (`join_requests` collection, handler + startup backfill); left/banned users no longer pass the membership check — **removed 2026-10-30**: a never-approved request isn't membership, so it stopped granting access; `group_access()` now only checks actual membership
 
 ## 3. In progress (currently working on)
 

@@ -83,7 +83,7 @@ def install_fakes(db):
     for name in [n for n in vars(db) if hasattr(type(db), n)]:
         delattr(db, name)  # drop methods another test module patched on the shared instance
     db.users, db.usage, db.history = FakeCol("id"), FakeCol(), FakeCol()
-    db.join_requests, db.settings, db.revoked = FakeCol(), FakeCol(), FakeCol()
+    db.settings, db.revoked = FakeCol(), FakeCol()
     db.invites, db.chats, db.links = FakeCol(), FakeCol(), FakeCol()
     db.link_tokens = FakeCol("msg_id")
     from streamgram.utils.link_expiry import link_expiry

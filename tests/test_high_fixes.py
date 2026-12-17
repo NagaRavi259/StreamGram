@@ -182,8 +182,7 @@ async def main():
     async def gu(uid): return users.get(uid)
     async def gids(): return [-1005]
     async def cs(c, chat, uid): return None
-    async def hjr(uid): return False
-    db.get_user = gu; db.group_ids = gids; db.chat_status = cs; db.has_join_request = hjr
+    db.get_user = gu; db.group_ids = gids; db.chat_status = cs
     class Admin:
         def __init__(s, uid, bot=False): s.user = types.SimpleNamespace(id=uid, is_bot=bot)
     class Cl:

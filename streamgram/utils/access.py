@@ -7,7 +7,6 @@ Mongo collections (database = Var.name):
   access_chats    groups the bot has seen; `enabled` ones grant access to their members
   access_invites  one-off invite tokens
   access_settings default limit
-  join_requests   people who asked to join an access group (recorded by access_admin plugin)
 """
 import time
 import asyncio
@@ -84,7 +83,6 @@ class AccessDB:
         self.chats = db.access_chats
         self.invites = db.access_invites
         self.settings = db.access_settings
-        self.join_requests = db.join_requests
         self.revoked = db.access_revoked
         self.links = db.access_links
         self.link_tokens = db.access_link_tokens
@@ -151,7 +149,7 @@ class AccessDB:
     async def touch(self, user):
         """Record that an allowed user just used the bot (throttled to one write per minute).
 
-        People who got in only through a group / join request have no record yet, so one is
+        People who got in only through group membership have no record yet, so one is
         created with status 'group'. Access for them is still decided live by has_access().
         """
         now = time.time()
@@ -356,24 +354,6 @@ class AccessDB:
             logger.debug("chat_visibility(%s): can't see this chat (%s)", chat_id, type(e).__name__)
             return False, type(e).__name__
 
-    # ---------------- join requests ----------------
-    async def add_join_request(self, uid):
-        logger.info("add_join_request(%s)", uid)
-        await self.join_requests.update_one(
-            {"id": int(uid)},
-            {"$set": {"id": int(uid), "requested_on": int(time.time())}},
-            upsert=True,
-        )
-
-    async def has_join_request(self, uid):
-        found = bool(await self.join_requests.find_one({"id": int(uid)}))
-        logger.debug("has_join_request(%s) -> %s", uid, found)
-        return found
-
-    async def remove_join_request(self, uid):
-        logger.debug("remove_join_request(%s)", uid)
-        await self.join_requests.delete_many({"id": int(uid)})
-
     # ---------------- revoked links ----------------
     async def set_revoked(self, msg_id, revoked=True):
         logger.info("set_revoked(%s, revoked=%s)", msg_id, revoked)
@@ -426,27 +406,20 @@ access_db = AccessDB()
 
 
 async def group_access(client, user_id):
-    """True if the person is a member of an access group or has asked to join one.
-    A ban in an access group cancels a stored join request."""
-    banned_in_group = False
+    """True if the person is currently a member (owner/admin/member) of an access group.
+    Requesting to join is not enough on its own -- only actual membership counts."""
     for chat_id in await access_db.group_ids():
         status = await access_db.chat_status(client, chat_id, user_id)
         if status in MEMBER_STATUSES:
             logger.debug("group_access(%s): member of %s", user_id, chat_id)
             return True
-        if status == enums.ChatMemberStatus.BANNED:
-            banned_in_group = True
-    if banned_in_group:
-        logger.info("group_access(%s): banned in an access group, dropping any join request", user_id)
-        await access_db.remove_join_request(user_id)
-        return False
-    return await access_db.has_join_request(user_id)
+    return False
 
 
 async def has_access(client, user_id):
     """Returns (allowed, reason) where reason is 'banned' / 'pending' / 'denied' when blocked.
 
-    Order: owners/trusted -> explicit ban -> explicitly approved -> access group / join request.
+    Order: owners/trusted -> explicit ban -> explicitly approved -> access group membership.
     """
     if is_exempt(user_id):
         logger.debug("has_access(%s): exempt (owner/trusted)", user_id)
@@ -459,7 +432,7 @@ async def has_access(client, user_id):
         logger.debug("has_access(%s): approved", user_id)
         return True, None
     if await group_access(client, user_id):
-        logger.debug("has_access(%s): allowed via access group / join request", user_id)
+        logger.debug("has_access(%s): allowed via access group membership", user_id)
         return True, None
     reason = "pending" if rec and rec.get("status") == "pending" else "denied"
     logger.debug("has_access(%s): %s", user_id, reason)
