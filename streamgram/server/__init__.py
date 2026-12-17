@@ -24,25 +24,45 @@ except Exception:
 app = FastAPI(docs_url=None, redoc_url=None)
 logger.debug("FastAPI app created (docs disabled)")
 
-# Middleware for request logging
-@app.middleware("http")
-async def request_logging_middleware(request: Request, call_next):
-    # Capture the details
-    timestamp = datetime.now(timezone.utc).replace(tzinfo=None).isoformat()
-    ip_address = request.client.host
-    endpoint = str(request.url)
+# Pure ASGI middleware, not @app.middleware("http") (= Starlette's BaseHTTPMiddleware): that
+# style re-wraps the whole response through its own body iterator, and for a StreamingResponse
+# that ends with fewer bytes than its Content-Length (a Telegram timeout, or simply a video
+# player abandoning a request mid-seek -- completely normal) it still sends a final "done"
+# message, which h11 then rejects as LocalProtocolError("Too little data for declared
+# Content-Length") -- seen 400+ times in production, each one a download that broke for the
+# viewer. A pure ASGI middleware only has to pass messages through; it never touches the body.
+class RequestLoggingMiddleware:
+    def __init__(self, app):
+        self.app = app
 
-    # Log to the CSV file (in a worker thread so the event loop is never blocked); a logging
-    # problem must never fail the request itself.
-    try:
-        await asyncio.to_thread(request_log.append, [timestamp, ip_address, endpoint])
-    except Exception:
-        logger.exception("Could not write the request log")
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
 
-    # Call the next middleware/handler
-    response = await call_next(request)
-    logger.debug("%s %s -> %s", request.method, endpoint, response.status_code)
-    return response
+        request = Request(scope, receive=receive)
+        timestamp = datetime.now(timezone.utc).replace(tzinfo=None).isoformat()
+        ip_address = request.client.host
+        endpoint = str(request.url)
+
+        # Log to the CSV file (in a worker thread so the event loop is never blocked); a logging
+        # problem must never fail the request itself.
+        try:
+            await asyncio.to_thread(request_log.append, [timestamp, ip_address, endpoint])
+        except Exception:
+            logger.exception("Could not write the request log")
+
+        status = {}
+
+        async def send_wrapper(message):
+            if message["type"] == "http.response.start":
+                status["code"] = message["status"]
+            await send(message)
+
+        await self.app(scope, receive, send_wrapper)
+        logger.debug("%s %s -> %s", request.method, endpoint, status.get("code"))
+
+
+app.add_middleware(RequestLoggingMiddleware)
 
 # Define the route to serve the favicon.ico
 @app.get("/favicon.ico", include_in_schema=False)
