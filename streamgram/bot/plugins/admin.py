@@ -26,7 +26,7 @@ async def sts(c: Client, m: Message):
     if user_id in Var.OWNER_ID:
         total_users = await db.total_users_count()
         logger.info("/users requested by owner %s -> %s users", user_id, total_users)
-        await m.reply_text(text=f"Total Users in DB: {total_users}", quote=True)
+        await m.reply_text(text=f"Total Users in DB: {total_users}")
     else:
         logger.debug("/users ignored: %s is not an owner", user_id)
 
@@ -36,7 +36,7 @@ async def broadcast_(c, m):
     user_id=m.from_user.id
     if not m.reply_to_message:
         logger.debug("/broadcast by %s rejected: no replied-to message", user_id)
-        await m.reply_text("Reply to the message you want to broadcast with /broadcast.", quote=True)
+        await m.reply_text("Reply to the message you want to broadcast with /broadcast.")
         return
     logger.info("/broadcast started by owner %s", user_id)
     out = await m.reply_text(
@@ -101,13 +101,11 @@ async def broadcast_(c, m):
     await out.delete()
     if failed == 0:
         await m.reply_text(
-            text=f"broadcast completed in `{completed_in}`\n\nTotal users {total_users}.\nTotal done {done}, {success} success and {failed} failed ({skipped} banned skipped).",
-            quote=True
+            text=f"broadcast completed in `{completed_in}`\n\nTotal users {total_users}.\nTotal done {done}, {success} success and {failed} failed ({skipped} banned skipped)."
         )
     else:
         await m.reply_document(
             document='broadcast.txt',
-            caption=f"broadcast completed in `{completed_in}`\n\nTotal users {total_users}.\nTotal done {done}, {success} success and {failed} failed ({skipped} banned skipped).",
-            quote=True
+            caption=f"broadcast completed in `{completed_in}`\n\nTotal users {total_users}.\nTotal done {done}, {success} success and {failed} failed ({skipped} banned skipped)."
         )
     os.remove('broadcast.txt')

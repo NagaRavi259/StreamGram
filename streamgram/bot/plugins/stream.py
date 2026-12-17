@@ -107,11 +107,11 @@ async def private_receive_handler(c: Client, m: Message):
         allowed, limit_msg, reservation = await access_db.reserve(m.from_user.id)
     except Exception:
         logger.exception("Could not check the link limit")
-        await m.reply_text("⚠️ Something went wrong on my side. Please try again in a moment.", quote=True)
+        await m.reply_text("⚠️ Something went wrong on my side. Please try again in a moment.")
         return
     if not allowed:
         logger.info("private_receive_handler(): %s blocked by their limit", m.from_user.id)
-        await m.reply_text(limit_msg, quote=True)
+        await m.reply_text(limit_msg)
         return
     try:
         log_msg = await m.forward(chat_id=Var.BIN_CHANNEL)
@@ -139,7 +139,7 @@ async def private_receive_handler(c: Client, m: Message):
 
 <b>♻️ This link is permanent and won't expire ♻️</b>"""
 
-        await log_msg.reply_text(text=f"**RᴇQᴜᴇꜱᴛᴇᴅ ʙʏ :** [{m.from_user.first_name}](tg://user?id={m.from_user.id})\n**Uꜱᴇʀ ɪᴅ :** `{m.from_user.id}`\n**Stream ʟɪɴᴋ :** {stream_link}", disable_web_page_preview=True, quote=True)
+        await log_msg.reply_text(text=f"**RᴇQᴜᴇꜱᴛᴇᴅ ʙʏ :** [{m.from_user.first_name}](tg://user?id={m.from_user.id})\n**Uꜱᴇʀ ɪᴅ :** `{m.from_user.id}`\n**Stream ʟɪɴᴋ :** {stream_link}", disable_web_page_preview=True)
         link_text = msg_text.format(get_name(log_msg), humanbytes(get_media_file_size(m)), online_link, stream_link)
         if expires_at:  # replace the 'permanent' note
             link_text = re.sub(r"♻️[^♻]*♻️", f"⏳ This link expires in {fmt_duration(round(expires_at - time.time()))} ⏳", link_text, count=1)
@@ -147,7 +147,6 @@ async def private_receive_handler(c: Client, m: Message):
 
             text=link_text,
 
-            quote=True,
             disable_web_page_preview=True,
             reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("⚡ ᴡᴀᴛᴄʜ ⚡", url=stream_link), #Stream Link
                                                 InlineKeyboardButton('⚡ ᴅᴏᴡɴʟᴏᴀᴅ ⚡', url=online_link)]]) #Download Link
@@ -157,7 +156,7 @@ async def private_receive_handler(c: Client, m: Message):
         logger.warning(f"FloodWait: sleeping for {e.value}s")
         await asyncio.sleep(e.value)
         await c.send_message(chat_id=Var.BIN_CHANNEL, text=f"Gᴏᴛ FʟᴏᴏᴅWᴀɪᴛ ᴏғ {str(e.value)}s from [{m.from_user.first_name}](tg://user?id={m.from_user.id})\n\n**𝚄𝚜𝚎𝚛 𝙸𝙳 :** `{str(m.from_user.id)}`", disable_web_page_preview=True)
-        await m.reply_text("Telegram asked me to slow down. Please send the file again.", quote=True)
+        await m.reply_text("Telegram asked me to slow down. Please send the file again.")
     except Exception:
         logger.exception("private_receive_handler(): failed to deliver a link to %s", m.from_user.id)
         await access_db.refund(reservation)
@@ -197,8 +196,7 @@ async def channel_receive_handler(bot, broadcast):
         stream_link = f"{Var.URL}watch/{str(log_msg.id)}/{quote_plus(get_name(log_msg))}?hash={token}"
         online_link = f"{Var.URL}{str(log_msg.id)}/{quote_plus(get_name(log_msg))}?hash={token}"
         await log_msg.reply_text(
-            text=f"**Cʜᴀɴɴᴇʟ Nᴀᴍᴇ:** `{broadcast.chat.title}`\n**Cʜᴀɴɴᴇʟ ID:** `{broadcast.chat.id}`\n**Rᴇǫᴜᴇsᴛ ᴜʀʟ:** {stream_link}",
-            quote=True
+            text=f"**Cʜᴀɴɴᴇʟ Nᴀᴍᴇ:** `{broadcast.chat.title}`\n**Cʜᴀɴɴᴇʟ ID:** `{broadcast.chat.id}`\n**Rᴇǫᴜᴇsᴛ ᴜʀʟ:** {stream_link}"
         )
         await bot.edit_message_reply_markup(
             chat_id=broadcast.chat.id,
